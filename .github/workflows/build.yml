@@ -1,0 +1,75 @@
+name: Build Iosevka Custom
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Get Iosevka
+        uses: actions/checkout@v4
+        with:
+          repository: be5invis/Iosevka
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ttfautohint woff2
+          npm ci
+
+      - name: Configure font
+        run: |
+          cat > private-build-plans.toml <<'EOF'
+          [buildPlans.IosevkaCustom]
+          family = "Iosevka Custom"
+          spacing = "normal"
+          serifs = "sans"
+          noCvSs = true
+          exportGlyphNames = false
+
+          [buildPlans.IosevkaCustom.widths.Condensed]
+          shape = 500
+          menu = 3
+          css = "condensed"
+
+          [buildPlans.IosevkaCustom.widths.Normal]
+          shape = 600
+          menu = 5
+          css = "normal"
+
+          [buildPlans.IosevkaCustom.widths.Extended]
+          shape = 720
+          menu = 7
+          css = "expanded"
+
+          [buildPlans.IosevkaCustom.slopes.Upright]
+          angle = 0
+          shape = "upright"
+          menu = "upright"
+          css = "normal"
+          EOF
+
+      - name: Build TTF
+        run: npm run build -- ttf::IosevkaCustom --jCmd=2
+
+      - name: Upload fonts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Iosevka-Custom-TTF
+          path: |
+            dist/IosevkaCustom/TTF/*.ttf
+            LICENSE.md
+            private-build-plans.toml
+          if-no-files-found: error
